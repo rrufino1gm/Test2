@@ -133,12 +133,22 @@ const App: React.FC = () => {
                     }
                     return { ...m, totalValue: 1030.00, status: newStatus };
                 }
+                if (m.id === 1012 && (m.totalValue === 0 || m.totalValue === 0.00)) {
+                    const totalPaid = (m.payments || []).reduce((sum, p) => sum + p.amount, 0);
+                    let newStatus = MilestoneStatus.Pending;
+                    if (totalPaid >= 3600 - 0.001 && totalPaid > 0) {
+                        newStatus = MilestoneStatus.Paid;
+                    } else if (totalPaid > 0) {
+                        newStatus = MilestoneStatus.PartiallyPaid;
+                    }
+                    return { ...m, totalValue: 3600.00, status: newStatus };
+                }
                 return m;
             });
             const mergedExtraMilestones = [
                 ...dbExtraMilestones,
                 ...INITIAL_EXTRA_PAYMENT_MILESTONES.filter(
-                    initM => !dbExtraMilestones.some((dbM: any) => dbM.id === initM.id)
+                    initM => !dbExtraMilestones.some((dbM: any) => dbM.id === initM.id || dbM.phaseName === initM.phaseName)
                 )
             ];
             setExtraMilestones(mergedExtraMilestones);
