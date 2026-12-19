@@ -254,4 +254,20 @@ export const INITIAL_EXTRA_PAYMENT_MILESTONES: PaymentMilestone[] = [
     status: MilestoneStatus.Pending,
     payments: [],
   },
+  {
+    id: 1018,
+    phaseName: 'Taxa: Alteração de projeto (Rafael)',
+    totalValue: 800.00,
+    condition: 'Taxa de alteração de projeto (Rafael)',
+    status: MilestoneStatus.Pending,
+    payments: [],
+  },
+  {
+    id: 1019,
+    phaseName: 'Taxa: Assinatura de alteração - Engenheiro de condomínio (Kelly)',
+    totalValue: 810.50,
+    condition: 'Taxa de assinatura de alteração do engenheiro de condomínio referente à alteração requerida no projeto (Kelly)',
+    status: MilestoneStatus.Pending,
+    payments: [],
+  },
 ];
