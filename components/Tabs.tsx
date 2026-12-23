@@ -13,8 +13,8 @@ interface TabsProps {
 
 const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onTabClick }) => {
   return (
-    <div className="border-b border-slate-200">
-      <nav className="-mb-px flex space-x-6" aria-label="Tabs">
+    <div className="border-b border-slate-200 overflow-x-auto">
+      <nav className="-mb-px flex space-x-6 min-w-max" aria-label="Tabs">
         {tabs.map((tab) => (
           <button
             key={tab.id}

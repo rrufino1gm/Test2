@@ -14,8 +14,17 @@ import Tabs from './components/Tabs';
 import Payments from './components/Payments';
 import PaymentModal from './components/PaymentModal';
 import PinModal from './components/PinModal';
+import Retrospective from './components/Retrospective';
 
-type AppTab = 'progress' | 'payments' | 'extra-costs';
+type AppTab = 'progress' | 'retrospective' | 'payments' | 'extra-costs';
+
+const isPublicRetrospectiveRoute = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  const viewParam = params.get('view')?.toLowerCase();
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  return viewParam === 'retrospectiva' || viewParam === 'retrospective' || path === '/retrospectiva';
+};
 
 const MAX_FILE_SIZE_MB = 3;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
@@ -92,6 +101,10 @@ const App: React.FC = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [payingMilestone, setPayingMilestone] = useState<PaymentMilestone | null>(null);
 
+  const [isPublicRoute] = useState<boolean>(() => isPublicRetrospectiveRoute());
+  const [isPublicPreview, setIsPublicPreview] = useState<boolean>(false);
+  const [publicLoadError, setPublicLoadError] = useState<string | null>(null);
+
   const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
   const [isDriveModalOpen, setIsDriveModalOpen] = useState<boolean>(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false);
@@ -99,7 +112,30 @@ const App: React.FC = () => {
   const [isPaymentsUnlocked, setIsPaymentsUnlocked] = useState<boolean>(false);
   const [isPinModalOpen, setIsPinModalOpen] = useState<boolean>(false);
 
+  const fetchPublicRetrospective = useCallback(async () => {
+    setIsLoading(true);
+    setPublicLoadError(null);
+    try {
+      const response = await fetch('/api/get-public-retrospective', { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error('Não foi possível carregar a apresentação no momento.');
+      }
+      const data = await response.json();
+      setProjectName(typeof data?.projectName === 'string' ? data.projectName : 'Acompanhamento de Obra');
+      setPhases(Array.isArray(data?.phases) ? data.phases : INITIAL_PROJECT_PHASES);
+    } catch {
+      setPublicLoadError('Não foi possível carregar a apresentação no momento. Tente novamente em instantes.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
+    if (isPublicRoute) {
+      fetchPublicRetrospective();
+      return;
+    }
+
     const fetchData = async () => {
         setIsLoading(true);
         setError(null);
@@ -168,7 +204,7 @@ const App: React.FC = () => {
     };
 
     fetchData();
-  }, []);
+  }, [isPublicRoute, fetchPublicRetrospective]);
 
   const addLog = useCallback((message: string) => {
     const newLog: LogEntry = {
@@ -588,15 +624,71 @@ const App: React.FC = () => {
     return (
         <div className="flex items-center justify-center h-screen bg-slate-50">
             <div className="text-center">
-                <p className="text-lg font-semibold text-slate-700">Carregando dados do projeto...</p>
+                <p className="text-lg font-semibold text-slate-700">
+                    {isPublicRoute ? 'Carregando apresentação...' : 'Carregando dados do projeto...'}
+                </p>
                 <p className="text-sm text-slate-500">Por favor, aguarde.</p>
             </div>
         </div>
     );
   }
 
+  // Strictly isolated public read-only view (direct ?view=retrospectiva link or owner preview)
+  if (isPublicRoute || isPublicPreview) {
+    return (
+      <div className="min-h-screen bg-slate-100 font-body">
+        <div className="bg-white border-b border-slate-200 no-print">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 truncate">
+                {projectName}
+              </h1>
+              <p className="text-xs text-slate-500">
+                Retrospectiva Pública · Somente Leitura
+              </p>
+            </div>
+            {isPublicPreview && !isPublicRoute && (
+              <button
+                onClick={() => setIsPublicPreview(false)}
+                className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              >
+                Voltar ao painel
+              </button>
+            )}
+          </div>
+        </div>
+
+        <main className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+          {publicLoadError && isPublicRoute ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 text-center max-w-xl mx-auto">
+              <h2 className="font-display text-xl font-bold text-slate-900">
+                Apresentação indisponível
+              </h2>
+              <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                {publicLoadError}
+              </p>
+              <button
+                onClick={fetchPublicRetrospective}
+                className="mt-6 px-5 py-2.5 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          ) : (
+            <Retrospective
+              projectName={projectName}
+              phases={phases}
+              isPublic
+            />
+          )}
+        </main>
+      </div>
+    );
+  }
+
   const TABS = [
     { id: 'progress', label: 'Andamento da Obra' },
+    { id: 'retrospective', label: 'Retrospectiva' },
     { id: 'payments', label: 'Financeiro' },
     { id: 'extra-costs', label: 'Custos Extras' },
   ];
@@ -617,15 +709,15 @@ const App: React.FC = () => {
             saveStatus={saveStatus}
         />
 
-        <main className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <main className={`${activeTab === 'retrospective' ? 'max-w-6xl' : 'max-w-5xl'} mx-auto py-8 px-4 sm:px-6 lg:px-8`}>
             {error && (
-                <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded-md shadow" role="alert">
+                <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded-md shadow no-print" role="alert">
                     <p className="font-bold">Ocorreu um erro</p>
                     <p>{error}</p>
                 </div>
             )}
             
-            <div className="bg-white rounded-xl shadow-lg p-6 mb-8">
+            <div className="bg-white rounded-xl shadow-lg p-6 mb-8 no-print">
                 <Tabs tabs={TABS} activeTab={activeTab} onTabClick={(id) => handleTabClick(id as AppTab)} />
                 {activeTab === 'progress' && <div className="mt-6"><ProgressBar progress={totalProgress} /></div>}
             </div>
@@ -647,6 +739,15 @@ const App: React.FC = () => {
                 </div>
             )}
 
+            {activeTab === 'retrospective' && (
+                <Retrospective
+                    projectName={projectName}
+                    phases={phases}
+                    logs={logs}
+                    onPreviewPublic={() => setIsPublicPreview(true)}
+                />
+            )}
+
             {activeTab === 'payments' && (
                 <Payments 
                     milestones={paymentMilestones}
@@ -665,13 +766,17 @@ const App: React.FC = () => {
                 />
             )}
 
-            <div className="mt-8">
-                <ActivityLog logs={logs} isAdminMode={isAdminMode} onDeleteLog={(logId) => setLogs(logs.filter(l => l.id !== logId))} />
-            </div>
+            {activeTab !== 'retrospective' && (
+                <>
+                    <div className="mt-8 no-print">
+                        <ActivityLog logs={logs} isAdminMode={isAdminMode} onDeleteLog={(logId) => setLogs(logs.filter(l => l.id !== logId))} />
+                    </div>
 
-            <div className="mt-8">
-                <FeatureNotice />
-            </div>
+                    <div className="mt-8 no-print">
+                        <FeatureNotice />
+                    </div>
+                </>
+            )}
         </main>
         
         {viewingPhoto && currentTaskId !== null && (
